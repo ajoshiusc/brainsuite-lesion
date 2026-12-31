@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brainsuite-lesion"
+version = "0.1.0"
+description = "Full BrainSuite anatomical processing (cortical surfaces, thickness, SVReg) of lesioned brains by StrokeFill3D inpainting"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+dependencies = ["numpy", "nibabel"]
+
+[project.optional-dependencies]
+inpaint = ["strokefill3d"]
+test = ["pytest"]
+
+[project.scripts]
+brainsuite-lesion = "brainsuite_lesion.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# brainsuite-lesion
+*.nii
+*.nii.gz
+*.dfs
+outputs/
