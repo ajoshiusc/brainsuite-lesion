@@ -19,7 +19,7 @@ What we saw (one subject per cohort, so treat these as observations, not statist
 1. **Completion.** Arm B completed on all 5 subjects. Arms A and C each completed on 4 of 5. On the ATLAS subject both produced an **empty BSE brain mask** (0 voxels; this scan is distributed pre-skull-stripped) and later crashed with a segmentation fault in `pialmesh`. Arm B's input went through StrokeFill3D's own skull-stripping and did not fail. An empty mask is the most likely cause of the crash, but we have not confirmed it by rerunning with a hand-made mask.
 2. **Brain extraction and cortex near the lesion.** Without inpainting, or with the 2.5D diffusion model, the skull-strip mask and cortex mask show holes, fragments or a leftover chunk next to the lesion in the EPIBIOS and EPISURG slices shown. With StrokeFill3D the brain mask is intact in the EPIBIOS slice.
 3. **Surfaces.** Inpainting makes the pial surface cover the lesion region: for the EPISURG resection only 377 surface vertices fall in the lesion without inpainting, against 5,559 (B) and 5,247 (C) with it.
-4. **Thickness away from the fill.** The arms disagree by roughly 0.1–1.3 mm in ROI mean thickness **even in ROIs that are far from the fill**, and that disagreement is often as large as it is near the fill. So most of the thickness differences between arms are **not** a local fill effect. They are global (lesion-dependent tissue classification, resampling, space). Thickness differences between arms should not be read as "the fill changed the thickness".
+4. **Thickness away from the fill.** The arms disagree by roughly 0.1–1.2 mm in ROI mean thickness **even in ROIs that are far from the fill**, and that disagreement is often as large as it is near the fill. So most of the thickness differences between arms are **not** a local fill effect. They are global (lesion-dependent tissue classification, resampling, space). Thickness differences between arms should not be read as "the fill changed the thickness".
 5. **Thickness inside the fill** is an estimate of normal tissue, not a measurement, in both B and C. The fraction of SVReg ROIs with more than 10 % of their voxels in the fill is in the table below.
 
 ## Design
@@ -32,7 +32,7 @@ All subjects come from the final holdout of StrokeFill3D's published `hierarchic
 |---|---|---|---|
 | ARC | `sub-M2208` | stroke | 9,244 |
 | ATLAS | `sub-r038s001` | stroke | 1,508 |
-| BraTS 2023 | `BraTS-GLI-00043-000` | glioma (whole tumor incl. edema) | 98,719 |
+| BraTS 2023 | `BraTS-GLI-00296-000` | glioma (whole tumor incl. edema) | 33,412 |
 | EPIBIOS | `3_17_0172` | traumatic brain injury | 28,361 |
 | EPISURG | `sub-0135` | epilepsy surgery (resection) | 19,920 |
 
@@ -65,9 +65,9 @@ Alignment check, against a reference brain mask (arm A's BSE mask; the non-zero 
 | ATLAS | A | 0 | 0.000 | 0.0 | – |
 | ATLAS | B | 1,669,324 | 0.975 | 0.8 | 100.0% |
 | ATLAS | C | 0 | 0.000 | 1.5 | – |
-| BraTS 2023 | A | 1,580,288 | – | 0.0 | 100.0% |
-| BraTS 2023 | B | 1,590,498 | 0.992 | 0.3 | 100.0% |
-| BraTS 2023 | C | 1,600,849 | 0.990 | 0.2 | 100.0% |
+| BraTS 2023 | A | 1,512,859 | – | 0.0 | 100.0% |
+| BraTS 2023 | B | 1,503,511 | 0.993 | 1.9 | 100.0% |
+| BraTS 2023 | C | 1,531,878 | 0.994 | 3.0 | 100.0% |
 | EPIBIOS | A | 1,211,008 | – | 0.0 | 100.0% |
 | EPIBIOS | B | 1,228,905 | 0.957 | 2.9 | 99.1% |
 | EPIBIOS | C | 1,314,511 | 0.943 | 4.8 | 98.9% |
@@ -76,7 +76,7 @@ Alignment check, against a reference brain mask (arm A's BSE mask; the non-zero 
 | EPISURG | C | 1,711,862 | 0.975 | 1.2 | 99.9% |
 <!-- END:align -->
 
-Brain-mask Dice is 0.94–0.99 for the inpainted arms and at least 98.9 % of pial vertices lie inside the reference brain (with a 3-voxel margin), so the arms are well aligned. The fill centroid sits within about 1 mm of the original lesion centroid in most cases; it is off by up to 4.8 mm where the fill mask is multi-component and dilated (EPIBIOS). The ATLAS rows for arms A and C read 0 because their BSE mask is empty (see ATLAS below), not because of misalignment. The Dice values compare different brain extractions (each arm's own BSE mask), so they also include real segmentation differences and are not a pure registration error.
+Brain-mask Dice is 0.94–0.99 for the inpainted arms and at least 98.9 % of pial vertices lie inside the reference brain (with a 3-voxel margin), so the arms are well aligned. The fill centroid sits within 0.8–3.0 mm of the original lesion centroid in most cases; it is off by up to 4.8 mm where the fill mask is multi-component and dilated (EPIBIOS). The ATLAS rows for arms A and C read 0 because their BSE mask is empty (see ATLAS below), not because of misalignment. The Dice values compare different brain extractions (each arm's own BSE mask), so they also include real segmentation differences and are not a pure registration error.
 
 ## Results
 
@@ -88,7 +88,7 @@ Figure conventions: the lesion or fill region is yellow in the slice panels and 
 ![ARC aligned surfaces](images/comparison/aligned_surfaces_arc_sub-M2208.png)
 ![ARC ROI thickness](images/comparison/roiscatter_arc_sub-M2208.png)
 
-The lesion is periventricular and touches little cortex. All three arms complete. Without inpainting, the PVC tissue classification is visibly different: PVC label 3 has about 48k voxels in A against about 489k in B and 295k in C. We did not check what that label is or why it changes (a class-order difference versus a real segmentation difference). Median thickness is 3.51 mm in A against 2.78 mm (B) and 2.57 mm (C).
+The lesion is periventricular and touches little cortex. All three arms complete. Without inpainting, the PVC tissue classification is visibly different: PVC label 3 (white matter in BrainSuite's label table) has about 48k voxels in A against about 489k in B and 295k in C. Median thickness is 3.51 mm in A against 2.78 mm (B) and 2.57 mm (C).
 
 ### ATLAS `sub-r038s001` (stroke)
 
@@ -97,13 +97,13 @@ The lesion is periventricular and touches little cortex. All three arms complete
 
 A small lesion (1,508 voxels). In arms A and C, BSE returned an **empty brain mask** (0 voxels) on this pre-skull-stripped scan, so every later stage is empty, and `pialmesh` then crashed with a segmentation fault. No pial surface, SVReg or thickness exist for A or C, and the panel shows them as unavailable. Arm B completed, so no cross-arm thickness comparison is possible here. This is a failure of BSE on a scan that has no scalp or skull, and not a lesion-specific one, but it also shows that the default pipeline gives no safety net for such input.
 
-### BraTS `BraTS-GLI-00043-000` (glioma)
+### BraTS `BraTS-GLI-00296-000` (glioma)
 
-![BraTS aligned slices](images/comparison/aligned_slices_brats_BraTS-GLI-00043-000.png)
-![BraTS aligned surfaces](images/comparison/aligned_surfaces_brats_BraTS-GLI-00043-000.png)
-![BraTS ROI thickness](images/comparison/roiscatter_brats_BraTS-GLI-00043-000.png)
+![BraTS aligned slices](images/comparison/aligned_slices_brats_BraTS-GLI-00296-000.png)
+![BraTS aligned surfaces](images/comparison/aligned_surfaces_brats_BraTS-GLI-00296-000.png)
+![BraTS ROI thickness](images/comparison/roiscatter_brats_BraTS-GLI-00296-000.png)
 
-Without inpainting the tumor is segmented as its own tissue pattern and the cortex mask wraps around it. StrokeFill3D replaces it with normal-looking tissue. The 2.5D diffusion model fills the region, but the fill stays darker and mottled in this slice and the cortex mask keeps a hole there. **B's thickness looks implausible here:** median 1.30 mm, and ROI means correlate weakly with A and C (r ≈ 0.1–0.2 away from the fill). Treat this subject's B thickness as unreliable until the cause is understood.
+Without inpainting (A) the tumor is segmented as its own tissue pattern and the cortex mask wraps around it. StrokeFill3D (B) replaces it with normal-looking tissue, and its thickness is close to A (median 2.15 vs 2.03 mm; ROI MAE 0.51 mm away from and 0.24 mm near the fill). **The 2.5D diffusion arm (C) shows a brain-wide tissue-classification problem here:** PVC label 3 (white matter) is 1.9 % of classified voxels in C against 23.7 % in A and 31.3 % in B, and C's median thickness is inflated to 3.02 mm. It differs from A and B by about 1.1 mm both away from and near the fill, so this is not a local fill effect. We did not investigate the cause (possibly the contrast or intensity scale of the diffusion output).
 
 ### EPIBIOS `3_17_0172` (traumatic brain injury)
 
@@ -132,13 +132,13 @@ Inpainting gives the surface coverage over the resection (see the vertex counts 
 |---|---|---|---|---|---|---|---|
 | ARC | 53 / 13 | 0.92 (-0.90) | 0.57 (-0.56) | 1.08 (-1.08) | 0.63 (-0.63) | 0.34 (-0.18) | 0.18 (-0.07) |
 | ATLAS | – | – | – | – | – | – | – |
-| BraTS 2023 | 51 / 15 | 1.32 (-1.31) | 1.65 (-1.61) | 0.43 (-0.33) | 0.81 (-0.70) | 1.00 (+0.97) | 0.97 (+0.91) |
+| BraTS 2023 | 54 / 12 | 0.51 (-0.16) | 0.24 (+0.04) | 1.13 (+0.99) | 1.16 (+1.14) | 1.15 (+1.14) | 1.11 (+1.09) |
 | EPIBIOS | 47 / 19 | 0.36 (+0.21) | 0.67 (+0.33) | 0.10 (+0.01) | 0.49 (+0.38) | 0.34 (-0.19) | 0.39 (+0.05) |
 | EPISURG | 55 / 11 | 0.87 (-0.84) | 1.24 (-1.24) | 0.69 (-0.69) | 0.78 (-0.78) | 0.26 (+0.15) | 0.55 (+0.46) |
 <!-- END:roi -->
 
 - In ARC and EPISURG the A→B and A→C differences are about 0.7–1.1 mm **away** from the fill. Near the fill they are smaller in ARC (0.6 mm) and similar or somewhat larger in EPISURG (0.8–1.2 mm). The inpainted arms are thinner than A by roughly that amount in the away ROIs too, which points to a global effect of the lesion or of the input, and not only to the fill.
-- In EPIBIOS and BraTS, ROIs near the fill disagree more than ROIs away from it for A→C.
+- In EPIBIOS, ROIs near the fill disagree more than ROIs away from it for A→B and A→C. In BraTS, A→C and B→C differ by about 1.1 mm both away and near the fill, because arm C's tissue classification is off across the whole brain; A→B is 0.51 mm away and 0.24 mm near.
 - B→C is the closest pair in ARC and EPISURG (0.26–0.34 mm away from the fill), and not in BraTS.
 
 Median cortical thickness over all vertices (mm):
@@ -148,7 +148,7 @@ Median cortical thickness over all vertices (mm):
 |---|---|---|---|
 | ARC | 3.51 | 2.78 | 2.57 |
 | ATLAS | n/a | 1.70 | n/a |
-| BraTS 2023 | 2.35 | 1.30 | 2.00 |
+| BraTS 2023 | 2.03 | 2.15 | 3.02 |
 | EPIBIOS | 2.40 | 2.59 | 2.50 |
 | EPISURG | 2.88 | 2.11 | 2.26 |
 <!-- END:median -->
@@ -160,7 +160,7 @@ Number of SVReg ROIs with more than 10 % of their voxels in the fill, out of 170
 |---|---|---|
 | ARC | 6 / 170 | 10 / 170 |
 | ATLAS | 1 / 170 | – |
-| BraTS 2023 | 26 / 170 | 31 / 170 |
+| BraTS 2023 | 7 / 170 | 14 / 170 |
 | EPIBIOS | 17 / 170 | 18 / 170 |
 | EPISURG | 6 / 170 | 5 / 170 |
 <!-- END:overlap -->

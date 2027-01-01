@@ -8,9 +8,9 @@ import argparse, json, os
 import numpy as np, nibabel as nib, SimpleITK as sitk
 import lc_common as L
 
-HOLDOUT = {"atlas": ["sub-r038s001"], "arc": ["sub-M2208"], "epibios": ["3_17_0172"], "episurg": ["sub-0135"], "brats": ["BraTS-GLI-00043-000"]}
+HOLDOUT = {"atlas": ["sub-r038s001"], "arc": ["sub-M2208"], "epibios": ["3_17_0172"], "episurg": ["sub-0135"], "brats": ["BraTS-GLI-00296-000"]}
 # further held-out subjects from the same final holdout, if you want more than one per cohort:
-MORE = {"atlas": ["sub-r038s046"], "arc": ["sub-M2237"], "epibios": ["3_23_0018"], "episurg": ["sub-0319"], "brats": ["BraTS-GLI-00296-000"]}
+MORE = {"atlas": ["sub-r038s046"], "arc": ["sub-M2237"], "epibios": ["3_23_0018"], "episurg": ["sub-0319"], "brats": ["BraTS-GLI-00043-000"]}   # 00043 has poor T1 contrast (blurry, FLAIR-like t1n); 00296 was chosen as the BraTS example
 
 
 def main():
@@ -21,6 +21,7 @@ def main():
     ap.add_argument("--v1-bank", default="/deneb_disk/data/stroke_inpainting/hierarchical_rf_v1_bank")
     ap.add_argument("--brats-bank", default="/deneb_disk/data/brats/brats2023/training/hierarchical_bank")
     ap.add_argument("--more", action="store_true", help="also build the second held-out subject of each cohort")
+    ap.add_argument("--only", nargs="*", help="build only these case ids (e.g. brats_BraTS-GLI-00296-000) and add them to caselist.txt")
     o = ap.parse_args()
     hold = {d: HOLDOUT[d] + (MORE[d] if o.more else []) for d in HOLDOUT}
     # 1) leakage check against the published model's banks
@@ -43,6 +44,8 @@ def main():
             else:
                 vd = f"{o.mixed}/{d}_{s}"; img = json.load(open(f"{vd}/prepared.json"))["source"]["image"]
                 src[f"{d}_{s}"] = (img, f"{vd}/lesion_native.nii.gz")       # lesion_native: mask registered to the T1 grid
+    if o.only:
+        src = {k: v for k, v in src.items() if k in o.only}
     # 3) write T1 + lesion on the T1's grid (physical-space nearest-neighbour resampling where they differ)
     for k, (t1, m) in src.items():
         d = L.ROOT / "cases" / k; d.mkdir(parents=True, exist_ok=True)
@@ -52,7 +55,9 @@ def main():
         t, mm = sitk.ReadImage(str(d / "T1.nii.gz")), sitk.ReadImage(str(d / "lesion.nii.gz"))
         sitk.WriteImage(sitk.Resample(mm, t, sitk.Transform(), sitk.sitkNearestNeighbor, 0, sitk.sitkUInt8), str(d / "lesion.nii.gz"))
         print(k, "lesion voxels", int(sitk.GetArrayViewFromImage(sitk.ReadImage(str(d / "lesion.nii.gz"))).sum()))
-    (L.ROOT / "caselist.txt").write_text("\n".join(src) + "\n")
+    cl = L.ROOT / "caselist.txt"
+    old = cl.read_text().split() if (o.only and cl.exists()) else []
+    cl.write_text("\n".join(old + [k for k in src if k not in old]) + "\n")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ usage: python build_tables.py --data docs/comparison/data --report docs/comparis
 import argparse, json, re
 from pathlib import Path
 
-NAMES = {"arc_sub-M2208": "ARC", "atlas_sub-r038s001": "ATLAS", "brats_BraTS-GLI-00043-000": "BraTS 2023",
+NAMES = {"arc_sub-M2208": "ARC", "atlas_sub-r038s001": "ATLAS", "brats_BraTS-GLI-00296-000": "BraTS 2023",
          "epibios_3_17_0172": "EPIBIOS", "episurg_sub-0135": "EPISURG"}
 f2 = lambda v: "n/a" if v is None else f"{v:.2f}"
 cell = lambda x: "–" if x is None else f"{x['mae']:.2f} ({x['mean_diff']:+.2f})"
