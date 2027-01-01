@@ -13,6 +13,7 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
+from nibabel.processing import resample_from_to
 
 
 def roi_overlap(label_img: np.ndarray, filled_mask: np.ndarray) -> list[dict]:
@@ -38,9 +39,16 @@ def roi_overlap(label_img: np.ndarray, filled_mask: np.ndarray) -> list[dict]:
 def write_overlap_csv(label_path: Path, mask_path: Path, out_csv: Path) -> list[dict]:
     label = nib.load(str(label_path))
     mask = nib.load(str(mask_path))
-    if not np.allclose(label.affine, mask.affine, atol=1e-3):
-        raise ValueError("label volume and filled mask have different affines")
-    rows = roi_overlap(np.asarray(label.dataobj), np.asarray(mask.dataobj))
+    if label.shape[:3] == mask.shape[:3] and np.allclose(label.affine, mask.affine, atol=1e-3):
+        mask_data = np.asarray(mask.dataobj)
+    else:
+        # Same physical space but a different voxel grid or orientation (e.g. a
+        # conformed LIA mask against BrainSuite's RAS labels): resample the mask
+        # onto the label grid with nearest-neighbour interpolation.
+        mask_data = np.asarray(
+            resample_from_to(mask, (label.shape[:3], label.affine), order=0).dataobj
+        )
+    rows = roi_overlap(np.asarray(label.dataobj), mask_data)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     with open(out_csv, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["label", "n_voxels", "n_in_fill", "fraction_in_fill"])

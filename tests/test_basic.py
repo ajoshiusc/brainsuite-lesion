@@ -30,3 +30,22 @@ def test_find_brainsuite_missing(tmp_path, monkeypatch):
     monkeypatch.setattr("brainsuite_lesion.pipeline.DEFAULT_BRAINSUITE_DIRS", ())
     with pytest.raises(FileNotFoundError):
         find_brainsuite(str(tmp_path))
+
+
+def test_overlap_csv_resamples_reoriented_mask(tmp_path):
+    import nibabel as nib
+
+    from brainsuite_lesion.qc import write_overlap_csv
+
+    label = np.zeros((6, 6, 6), dtype=np.int16)
+    label[1:4, 1:4, 1:4] = 5
+    mask = np.zeros_like(label)
+    mask[1:3, 1:4, 1:4] = 1  # half of the label, in RAS
+    ras = np.eye(4)
+    nib.save(nib.Nifti1Image(label, ras), tmp_path / "label.nii.gz")
+    # same mask stored with axis 0 flipped (an "L" instead of "R" orientation)
+    flip = np.diag([-1.0, 1, 1, 1])
+    flip[0, 3] = 5
+    nib.save(nib.Nifti1Image(mask[::-1], flip), tmp_path / "mask.nii.gz")
+    rows = write_overlap_csv(tmp_path / "label.nii.gz", tmp_path / "mask.nii.gz", tmp_path / "o.csv")
+    assert rows[0]["n_voxels"] == 27 and rows[0]["n_in_fill"] == 18
