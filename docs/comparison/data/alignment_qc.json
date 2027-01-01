@@ -1,0 +1,111 @@
+{
+ "arc_sub-M2208": {
+  "A": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1140232,
+   "fill_centroid_offset_mm_vs_lesion": 0.0,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "B": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1133373,
+   "brain_mask_dice_vs_reference": 0.9787803950114465,
+   "fill_centroid_offset_mm_vs_lesion": 0.9824975707562565,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "C": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1107588,
+   "brain_mask_dice_vs_reference": 0.984722086288048,
+   "fill_centroid_offset_mm_vs_lesion": 1.3602611280896102,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  }
+ },
+ "atlas_sub-r038s001": {
+  "A": {
+   "reference_brain_mask": "native_T1_nonzero",
+   "bse_mask_voxels": 0,
+   "brain_mask_dice_vs_reference": 0.0,
+   "fill_centroid_offset_mm_vs_lesion": 0.0
+  },
+  "B": {
+   "reference_brain_mask": "native_T1_nonzero",
+   "bse_mask_voxels": 1669324,
+   "brain_mask_dice_vs_reference": 0.9745463993623891,
+   "fill_centroid_offset_mm_vs_lesion": 0.7945056930836216,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "C": {
+   "reference_brain_mask": "native_T1_nonzero",
+   "bse_mask_voxels": 0,
+   "brain_mask_dice_vs_reference": 0.0,
+   "fill_centroid_offset_mm_vs_lesion": 1.48005140970341
+  }
+ },
+ "brats_BraTS-GLI-00043-000": {
+  "A": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1580288,
+   "fill_centroid_offset_mm_vs_lesion": 0.0,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "B": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1590498,
+   "brain_mask_dice_vs_reference": 0.9917610333841514,
+   "fill_centroid_offset_mm_vs_lesion": 0.2757993548681509,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "C": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1600849,
+   "brain_mask_dice_vs_reference": 0.990254113544937,
+   "fill_centroid_offset_mm_vs_lesion": 0.24234292968653132,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  }
+ },
+ "epibios_3_17_0172": {
+  "A": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1211008,
+   "fill_centroid_offset_mm_vs_lesion": 0.0,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "B": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1228905,
+   "brain_mask_dice_vs_reference": 0.9567652617122004,
+   "fill_centroid_offset_mm_vs_lesion": 2.8584440745324966,
+   "pial_vertices_inside_reference_brain_dil3": 0.9910661163753421
+  },
+  "C": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1314511,
+   "brain_mask_dice_vs_reference": 0.9434836958264816,
+   "fill_centroid_offset_mm_vs_lesion": 4.765682457241357,
+   "pial_vertices_inside_reference_brain_dil3": 0.989325560023453
+  }
+ },
+ "episurg_sub-0135": {
+  "A": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1721639,
+   "fill_centroid_offset_mm_vs_lesion": 0.0,
+   "pial_vertices_inside_reference_brain_dil3": 1.0
+  },
+  "B": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1835050,
+   "brain_mask_dice_vs_reference": 0.9424293212029503,
+   "fill_centroid_offset_mm_vs_lesion": 0.9762115342027132,
+   "pial_vertices_inside_reference_brain_dil3": 0.9960427023062505
+  },
+  "C": {
+   "reference_brain_mask": "A_bse_mask",
+   "bse_mask_voxels": 1711862,
+   "brain_mask_dice_vs_reference": 0.9749110310438238,
+   "fill_centroid_offset_mm_vs_lesion": 1.1612390741211098,
+   "pial_vertices_inside_reference_brain_dil3": 0.9993235457082544
+  }
+ }
+}

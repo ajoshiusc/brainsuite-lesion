@@ -9,12 +9,14 @@ We ran five held-out lesion scans (one per lesion cohort of StrokeFill3D's train
 | Arm | What is given to BrainSuite |
 |---|---|
 | **A** | the original T1, default pipeline, no inpainting |
-| **B** | the T1 after [StrokeFill3D](https://github.com/ajoshiusc/StrokeFill3D) inpainting (MNI 1 mm space) |
-| **C** | the T1 after [NeuroLIT](https://github.com/Deep-MI/neurolit) inpainting (native grid, conformed to 256³) |
+| **B** | the T1 after [StrokeFill3D](https://github.com/ajoshiusc/StrokeFill3D) inpainting (processed in MNI 1 mm space) |
+| **C** | the T1 after [NeuroLIT](https://github.com/Deep-MI/neurolit) inpainting (native scanner space, conformed to a 256³ grid) |
+
+All figures show the three arms **in the same space**, the subject's native T1 (see [Alignment](#alignment)), so the columns can be compared directly.
 
 What we saw (one subject per cohort, so treat these as observations, not statistics):
 
-1. **Completion.** Arm B completed on all 5 subjects. Arm A and arm C each completed on 4 of 5: on the ATLAS subject both crashed with a segmentation fault in `pialmesh` (pial surface step). B did not crash there. Both crashing arms are native-space, and B is MNI; we have **not** tested whether the grid, and not the lesion, causes the crash.
+1. **Completion.** Arm B completed on all 5 subjects. Arms A and C each completed on 4 of 5. On the ATLAS subject both produced an **empty BSE brain mask** (0 voxels; this scan is distributed pre-skull-stripped) and later crashed with a segmentation fault in `pialmesh`. Arm B's input went through StrokeFill3D's own skull-stripping and did not fail. An empty mask is the most likely cause of the crash, but we have not confirmed it by rerunning with a hand-made mask.
 2. **Brain extraction and cortex near the lesion.** Without inpainting, or with NeuroLIT, the skull-strip mask and cortex mask show holes, fragments or a leftover chunk next to the lesion in the EPIBIOS and EPISURG slices shown. With StrokeFill3D the brain mask is intact in the EPIBIOS slice.
 3. **Surfaces.** Inpainting makes the pial surface cover the lesion region: for the EPISURG resection only 377 surface vertices fall in the lesion without inpainting, against 5,559 (B) and 5,247 (C) with it.
 4. **Thickness away from the fill.** The arms disagree by roughly 0.1–1.3 mm in ROI mean thickness **even in ROIs that are far from the fill**, and that disagreement is often as large as it is near the fill. So most of the thickness differences between arms are **not** a local fill effect. They are global (lesion-dependent tissue classification, resampling, space). Thickness differences between arms should not be read as "the fill changed the thickness".
@@ -34,55 +36,87 @@ All subjects come from the final holdout of StrokeFill3D's published `hierarchic
 | EPIBIOS | `3_17_0172` | traumatic brain injury | 28,361 |
 | EPISURG | `sub-0135` | epilepsy surgery (resection) | 19,920 |
 
-ATLAS and BraTS scans are distributed skull-stripped, so they do not test skull-stripping failure. For BraTS, the mask is `seg > 0`, which includes edema.
+ATLAS and BraTS scans are distributed skull-stripped, so they do not test skull-stripping of a scalp and skull (but see ATLAS below: BSE can fail on pre-stripped input). For BraTS, the mask is `seg > 0`, which includes edema.
 
 ### Settings
 
 - **A:** `brainsuite_anatomical_pipeline.sh` (BrainSuite 23a) on the original T1.
 - **B:** `brainsuite-lesion` (this repo): `strokefill-inpaint` with default settings (lesion mask dilated by 2 voxels), then the same pipeline.
 - **C:** `lit-inpainting --dilate 2` (NeuroLIT source checkout at commit `9b625f7`, torch 2.6 with CUDA 12.4), then the same pipeline on the inpainted result, using the wrapper with `--skip-inpaint`.
-- The inpainted T1 is in a different space from the original for B (MNI 1 mm) and C (conformed 256³, LIA). All panels show each arm in **its own space**, with slices through that arm's lesion centroid, so the slices are not at matched anatomical positions.
-- The surface and ROI analyses sample each arm's own lesion or fill mask at each vertex. SVReg ROI identities are atlas-based, so the same ROI can be compared across arms.
+- B's thickness, labels and surfaces are computed by BrainSuite in MNI 1 mm space (the space StrokeFill3D outputs); A and C are computed in native space. For display and for sampling the fill mask, B is mapped back to native space (below).
+- ROI analyses sample each arm's own lesion or fill mask at each vertex. SVReg ROI identities are atlas-based, so the same ROI can be compared across arms.
+
+### Alignment
+
+Every volume and surface is placed in the subject's **native T1 space**, using the same slices and the same camera for all arms:
+
+- **A** is native already. **C**: NeuroLIT conforms the grid but keeps scanner space, so it needs only a world-space resample. **B**: StrokeFill3D registers the scan to MNI with an affine (about 0.8× scale for ARC) and works there; B's volumes are resampled back with its saved `native_to_training.tfm`, and its surfaces are moved with `training_to_native.tfm`. So A↔C is a pure world-space match, and B is the exact inverse of StrokeFill3D's own normalization, followed by interpolation.
+- Slices are taken at the centroid of the **original** lesion for every arm (white outline = original lesion).
+- The surface panels use a single camera framing for all arms (shared bounding box, parallel projection).
+
+Alignment check, against a reference brain mask (arm A's BSE mask; the non-zero native T1 when A's BSE mask is empty):
+
+<!-- BEGIN:align -->
+| Cohort | Arm | BSE mask voxels | Brain-mask Dice vs reference | Fill-centroid offset (mm) | Pial vertices inside reference brain (+3 vox) |
+|---|---|---|---|---|---|
+| ARC | A | 1,140,232 | – | 0.0 | 100.0% |
+| ARC | B | 1,133,373 | 0.979 | 1.0 | 100.0% |
+| ARC | C | 1,107,588 | 0.985 | 1.4 | 100.0% |
+| ATLAS | A | 0 | 0.000 | 0.0 | – |
+| ATLAS | B | 1,669,324 | 0.975 | 0.8 | 100.0% |
+| ATLAS | C | 0 | 0.000 | 1.5 | – |
+| BraTS 2023 | A | 1,580,288 | – | 0.0 | 100.0% |
+| BraTS 2023 | B | 1,590,498 | 0.992 | 0.3 | 100.0% |
+| BraTS 2023 | C | 1,600,849 | 0.990 | 0.2 | 100.0% |
+| EPIBIOS | A | 1,211,008 | – | 0.0 | 100.0% |
+| EPIBIOS | B | 1,228,905 | 0.957 | 2.9 | 99.1% |
+| EPIBIOS | C | 1,314,511 | 0.943 | 4.8 | 98.9% |
+| EPISURG | A | 1,721,639 | – | 0.0 | 100.0% |
+| EPISURG | B | 1,835,050 | 0.942 | 1.0 | 99.6% |
+| EPISURG | C | 1,711,862 | 0.975 | 1.2 | 99.9% |
+<!-- END:align -->
+
+Brain-mask Dice is 0.94–0.99 for the inpainted arms and at least 98.9 % of pial vertices lie inside the reference brain (with a 3-voxel margin), so the arms are well aligned. The fill centroid sits within about 1 mm of the original lesion centroid in most cases; it is off by up to 4.8 mm where the fill mask is multi-component and dilated (EPIBIOS). The ATLAS rows for arms A and C read 0 because their BSE mask is empty (see ATLAS below), not because of misalignment. The Dice values compare different brain extractions (each arm's own BSE mask), so they also include real segmentation differences and are not a pure registration error.
 
 ## Results
 
-Figure conventions: yellow/red is the lesion or fill region (original mask in A, dilated fill mask in B and C). ROI colors on the surfaces are BrainSuite's own label colors, read from the `brainsuite_labeldescription.xml` that SVReg writes next to each run (identical in all arms, BrainSuiteAtlas1). Each subject has a **slice panel** (every pipeline stage), a **surface panel** (pial surface with fill, SVReg parcellation, thickness), and a **scatter** of ROI mean thickness, arm against arm.
+Figure conventions: the lesion or fill region is yellow in the slice panels and red on the surfaces (original lesion in A, dilated fill mask in B and C), and the white outline is the original lesion in every arm. ROI colors on the surfaces are BrainSuite's own label colors, read from the `brainsuite_labeldescription.xml` that SVReg writes next to each run (identical in all arms, BrainSuiteAtlas1). Each subject has a **slice panel** (every pipeline stage), a **surface panel** (pial surface with fill, SVReg parcellation, thickness), and a **scatter** of ROI mean thickness, arm against arm.
 
 ### ARC `sub-M2208` (stroke)
 
-![ARC slice panel](images/comparison/panel_arc_sub-M2208.png)
-![ARC surfaces](images/comparison/surf_arc_sub-M2208.png)
+![ARC aligned slices](images/comparison/aligned_slices_arc_sub-M2208.png)
+![ARC aligned surfaces](images/comparison/aligned_surfaces_arc_sub-M2208.png)
 ![ARC ROI thickness](images/comparison/roiscatter_arc_sub-M2208.png)
 
 The lesion is periventricular and touches little cortex. All three arms complete. Without inpainting, the PVC tissue classification is visibly different: PVC label 3 has about 48k voxels in A against about 489k in B and 295k in C. We did not check what that label is or why it changes (a class-order difference versus a real segmentation difference). Median thickness is 3.51 mm in A against 2.78 mm (B) and 2.57 mm (C).
 
 ### ATLAS `sub-r038s001` (stroke)
 
-![ATLAS slice panel](images/comparison/panel_atlas_sub-r038s001.png)
-![ATLAS surfaces](images/comparison/surf_atlas_sub-r038s001.png)
+![ATLAS aligned slices](images/comparison/aligned_slices_atlas_sub-r038s001.png)
+![ATLAS aligned surfaces](images/comparison/aligned_surfaces_atlas_sub-r038s001.png)
 
-A small lesion (1,508 voxels). Arms A and C crashed in `pialmesh` and have no pial surface, SVReg or thickness. Arm B completed, so no cross-arm thickness comparison is possible here.
+A small lesion (1,508 voxels). In arms A and C, BSE returned an **empty brain mask** (0 voxels) on this pre-skull-stripped scan, so every later stage is empty, and `pialmesh` then crashed with a segmentation fault. No pial surface, SVReg or thickness exist for A or C, and the panel shows them as unavailable. Arm B completed, so no cross-arm thickness comparison is possible here. This is a failure of BSE on a scan that has no scalp or skull, and not a lesion-specific one, but it also shows that the default pipeline gives no safety net for such input.
 
 ### BraTS `BraTS-GLI-00043-000` (glioma)
 
-![BraTS slice panel](images/comparison/panel_brats_BraTS-GLI-00043-000.png)
-![BraTS surfaces](images/comparison/surf_brats_BraTS-GLI-00043-000.png)
+![BraTS aligned slices](images/comparison/aligned_slices_brats_BraTS-GLI-00043-000.png)
+![BraTS aligned surfaces](images/comparison/aligned_surfaces_brats_BraTS-GLI-00043-000.png)
 ![BraTS ROI thickness](images/comparison/roiscatter_brats_BraTS-GLI-00043-000.png)
 
 Without inpainting the tumor is segmented as its own tissue pattern and the cortex mask wraps around it. StrokeFill3D replaces it with normal-looking tissue. NeuroLIT fills the region, but the fill stays darker and mottled in this slice and the cortex mask keeps a hole there. **B's thickness looks implausible here:** median 1.30 mm, and ROI means correlate weakly with A and C (r ≈ 0.1–0.2 away from the fill). Treat this subject's B thickness as unreliable until the cause is understood.
 
 ### EPIBIOS `3_17_0172` (traumatic brain injury)
 
-![EPIBIOS slice panel](images/comparison/panel_epibios_3_17_0172.png)
-![EPIBIOS surfaces](images/comparison/surf_epibios_3_17_0172.png)
+![EPIBIOS aligned slices](images/comparison/aligned_slices_epibios_3_17_0172.png)
+![EPIBIOS aligned surfaces](images/comparison/aligned_surfaces_epibios_3_17_0172.png)
 ![EPIBIOS ROI thickness](images/comparison/roiscatter_epibios_3_17_0172.png)
 
 With a temporal-frontal lesion, the skull-strip mask has holes (A) or a leftover fragment (C). B's brain mask is intact. The three arms agree well on thickness away from the fill (A against C mean absolute difference 0.10 mm).
 
 ### EPISURG `sub-0135` (resection)
 
-![EPISURG slice panel](images/comparison/panel_episurg_sub-0135.png)
-![EPISURG surfaces](images/comparison/surf_episurg_sub-0135.png)
+![EPISURG aligned slices](images/comparison/aligned_slices_episurg_sub-0135.png)
+![EPISURG aligned surfaces](images/comparison/aligned_surfaces_episurg_sub-0135.png)
 ![EPISURG ROI thickness](images/comparison/roiscatter_episurg_sub-0135.png)
 
 Inpainting gives the surface coverage over the resection (see the vertex counts in the summary). In the slice shown, B and C cover only part of the brain (temporal lobes and cerebellum). This is the slice through the lesion centroid in each arm's space, and we have not checked whether the rest of the brain is complete in those arms.
@@ -93,13 +127,15 @@ Inpainting gives the surface coverage over the resection (see the vertex counts 
 
 **Reading the table.** Each cell is the mean absolute difference in ROI thickness in mm, with the mean signed difference in parentheses (second arm minus first). If the fill itself drove the disagreement, "near" would be clearly worse than "away". It is not, consistently.
 
+<!-- BEGIN:roi -->
 | Cohort | ROIs away / near | A→B away | A→B near | A→C away | A→C near | B→C away | B→C near |
 |---|---|---|---|---|---|---|---|
 | ARC | 53 / 13 | 0.92 (-0.90) | 0.57 (-0.56) | 1.08 (-1.08) | 0.63 (-0.63) | 0.34 (-0.18) | 0.18 (-0.07) |
-| ATLAS | – | – | – | – | – | – | – | only one arm has surfaces |
+| ATLAS | – | – | – | – | – | – | – |
 | BraTS 2023 | 51 / 15 | 1.32 (-1.31) | 1.65 (-1.61) | 0.43 (-0.33) | 0.81 (-0.70) | 1.00 (+0.97) | 0.97 (+0.91) |
 | EPIBIOS | 47 / 19 | 0.36 (+0.21) | 0.67 (+0.33) | 0.10 (+0.01) | 0.49 (+0.38) | 0.34 (-0.19) | 0.39 (+0.05) |
 | EPISURG | 55 / 11 | 0.87 (-0.84) | 1.24 (-1.24) | 0.69 (-0.69) | 0.78 (-0.78) | 0.26 (+0.15) | 0.55 (+0.46) |
+<!-- END:roi -->
 
 - In ARC and EPISURG the A→B and A→C differences are about 0.7–1.1 mm **away** from the fill. Near the fill they are smaller in ARC (0.6 mm) and similar or somewhat larger in EPISURG (0.8–1.2 mm). The inpainted arms are thinner than A by roughly that amount in the away ROIs too, which points to a global effect of the lesion or of the input, and not only to the fill.
 - In EPIBIOS and BraTS, ROIs near the fill disagree more than ROIs away from it for A→C.
@@ -107,6 +143,7 @@ Inpainting gives the surface coverage over the resection (see the vertex counts 
 
 Median cortical thickness over all vertices (mm):
 
+<!-- BEGIN:median -->
 | Cohort | A | B | C |
 |---|---|---|---|
 | ARC | 3.51 | 2.78 | 2.57 |
@@ -114,9 +151,11 @@ Median cortical thickness over all vertices (mm):
 | BraTS 2023 | 2.35 | 1.30 | 2.00 |
 | EPIBIOS | 2.40 | 2.59 | 2.50 |
 | EPISURG | 2.88 | 2.11 | 2.26 |
+<!-- END:median -->
 
 Number of SVReg ROIs with more than 10 % of their voxels in the fill, out of 170 (a volumetric QC written by `brainsuite-lesion`):
 
+<!-- BEGIN:overlap -->
 | Cohort | B: StrokeFill3D | C: NeuroLIT |
 |---|---|---|
 | ARC | 6 / 170 | 10 / 170 |
@@ -124,6 +163,7 @@ Number of SVReg ROIs with more than 10 % of their voxels in the fill, out of 170
 | BraTS 2023 | 26 / 170 | 31 / 170 |
 | EPIBIOS | 17 / 170 | 18 / 170 |
 | EPISURG | 6 / 170 | 5 / 170 |
+<!-- END:overlap -->
 
 Per-ROI values are in [`comparison/data/`](comparison/data/).
 
@@ -131,16 +171,20 @@ Per-ROI values are in [`comparison/data/`](comparison/data/).
 
 - **One subject per cohort.** Nothing here is a statistic. The ATLAS subject supplies no thickness comparison at all.
 - **No ground truth.** There is no lesion-free scan of the same brain, so we cannot say which thickness is "right". The analysis can show where arms differ, not which one is accurate. The planned validation (intact scans with simulated lesions, thickness error against distance from the lesion) would answer that.
-- **Space and resolution are confounded with the method.** B is resampled to MNI 1 mm; A and C are native. Part of the away-from-fill disagreement may come from resampling and preprocessing and not from the lesion. An intact-scan control run through all three routes would separate these.
-- **Qualitative slices.** Each arm is shown at its own lesion centroid, so anatomy is not matched between columns. Lateral and medial camera angles on the surfaces were borrowed from another project and not validated for BrainSuite surfaces.
+- **Space and resolution are confounded with the method.** B is processed in MNI 1 mm space and only mapped back to native for display; A and C are processed natively. Part of the away-from-fill disagreement may come from resampling and preprocessing and not from the lesion. An intact-scan control run through all three routes would separate these.
+- **Qualitative views.** Slices and surfaces are matched across arms, but one slice through the lesion centroid is not the whole brain, and the lateral/medial camera angles on the surfaces were borrowed from another project and not validated for BrainSuite surfaces.
 - **Defaults only.** No tuning of BrainSuite, SVReg, StrokeFill3D (beyond defaults) or NeuroLIT (dilation 2).
 - **A wrapper bug was found and fixed while running this.** `brainsuite-lesion`'s ROI-overlap QC required identical affines and failed for NeuroLIT output, which is LIA against BrainSuite's RAS labels. It now resamples the mask onto the label grid; the fix has a unit test.
 - **Possible data-access limits.** The figures show images derived from public research cohorts. Check each source's terms before publishing images.
 
 ## Reproducing
 
-Scripts are in [`scripts/comparison/`](../scripts/comparison/). They contain machine-specific paths (`/home/ajoshi/...`, `/deneb_disk/...`) and are provided as a record, not as a turnkey tool.
+Code for every figure, table and number in this report is in [`scripts/comparison/`](../scripts/comparison/), with a [README](../scripts/comparison/README.md) that gives the commands (figures only from finished runs, or the full run from the source datasets). The scripts take the work directory from `LESION_COMPARE_ROOT`; only `build_cases.py` contains dataset locations, as overridable defaults.
 
-- `run_job.sh <case> <A|B|C>`: one arm for one subject (arm C expects NeuroLIT outputs on a GPU host).
-- `make_panels.py`, `surf_panels.py`, `roi_compare.py`: the figures and the ROI analysis.
-- `dfs_lib.py`: a small reader for BrainSuite `.dfs` surfaces (triangles, vertices, per-vertex labels and attributes).
+```bash
+export LESION_COMPARE_ROOT=/path/to/lesion_compare
+cd scripts/comparison
+python make_figures.py --out ../../docs/images/comparison --data ../../docs/comparison/data
+python roi_compare.py  --out ../../docs/images/comparison --data ../../docs/comparison/data
+python build_tables.py --data ../../docs/comparison/data --report ../../docs/comparison_inpainting.md
+```
