@@ -7,6 +7,13 @@ from vtk.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 from nibabel.processing import resample_from_to
 from scipy.ndimage import binary_dilation
 from dfs_lib import read_dfs
+import re
+def label_colors(xml_path):
+    """BrainSuite label colours (brainsuite_labeldescription.xml written next to each SVReg run): id -> rgb in 0..1."""
+    txt=open(xml_path).read(); out={}
+    for i,c in re.findall(r'<label id="(\d+)"[^>]*? color="(0x[0-9a-fA-F]+)"',txt):
+        v=int(c,16); out[int(i)]=np.array([(v>>16)&255,(v>>8)&255,v&255])/255.0
+    return out
 R="/home/ajoshi/lesion_compare"; case=sys.argv[1]
 ARMS={"A":"A: default (no inpainting)","B":"B: StrokeFill3D → BrainSuite","C":"C: NeuroLIT → BrainSuite"}
 def arm_paths(a):
@@ -44,7 +51,7 @@ for a in ARMS:
         pial=read_dfs(f"{d}/{sub}.{h}.pial.cortex.dfs"); th=read_dfs(f"{d}/{sub}.pvc-thickness_0-6mm.{h}.mid.cortex.dfs")
         idx=np.clip(np.rint(pial["v"]).astype(int),0,np.array(ref.shape[:3])-1)
         lab_h=read_dfs(f"{d}/{sub}.{h}.pial.cortex.svreg.dfs")["lab"]
-        H[h]=dict(pial=pial,th=th["attr"],infill=fm[tuple(idx.T)],near=near[tuple(idx.T)],lab=lab_h)
+        H[h]=dict(xml=f"{d}/brainsuite_labeldescription.xml",pial=pial,th=th["attr"],infill=fm[tuple(idx.T)],near=near[tuple(idx.T)],lab=lab_h)
     # sanity: mid-surface vertices should sit in GM-ish tissue labels
     mid=read_dfs(f"{d}/{sub}.left.mid.cortex.svreg.dfs")["v"]; mi=np.clip(np.rint(mid).astype(int),0,np.array(ref.shape[:3])-1)
     score=float(np.mean(np.isin(np.rint(lab[tuple(mi.T)]),[2,4,5]))); print(case,a,"GM-sanity",round(score,2),"fill verts L/R",int(H["left"]["near"].sum()),int(H["right"]["near"].sum()))
@@ -54,8 +61,8 @@ for h in("left","right"):
     tot=sum(int(data[a][h]["near"].sum()) for a in ARMS if data[a])
     if tot>best: best,hemi=tot,h
 fig,axs=plt.subplots(3,len(ARMS)*2,figsize=(5.2*len(ARMS),9.2))
-rng=np.random.RandomState(3); PAL=rng.rand(1024,3)*.7+.25
-rows=["pial + fill region (red)","SVReg ROI parcellation","thickness, mm (magenta = within 2 vox of fill)"]
+
+rows=["pial + fill region (red)","SVReg ROIs (BrainSuite colours)","thickness (mm); magenta = near fill"]
 for c,a in enumerate(ARMS):
     for r in range(3):
         for k,(vn,az,el,ro) in enumerate(VIEWS[hemi]):
@@ -65,7 +72,7 @@ for c,a in enumerate(ARMS):
             if r==0:
                 rgb=np.tile(np.array([.82,.80,.77]),(len(v),1)); rgb[H["infill"]]=[.85,.1,.1]
             elif r==1:
-                rgb=PAL[np.asarray(H["lab"],int)%1024].copy(); rgb[np.asarray(H["lab"])==0]=[.8,.8,.8]
+                LC=label_colors(H["xml"]); rgb=np.array([LC.get(int(l),[.8,.8,.8]) for l in H["lab"]]); rgb[np.asarray(H["lab"])==0]=[.8,.8,.8]
             else:
                 t=np.clip(H["th"]/5.0,0,1); rgb=cm(t)[:,:3]; rgb[H["near"]]=[.9,.1,.8]
             ax.imshow(tile(v,tri,rgb,az,el,ro))

@@ -46,7 +46,7 @@ ATLAS and BraTS scans are distributed skull-stripped, so they do not test skull-
 
 ## Results
 
-Figure conventions: yellow/red is the lesion or fill region (original mask in A, dilated fill mask in B and C). Each subject has a **slice panel** (every pipeline stage), a **surface panel** (pial surface with fill, SVReg parcellation, thickness), and a **scatter** of ROI mean thickness, arm against arm.
+Figure conventions: yellow/red is the lesion or fill region (original mask in A, dilated fill mask in B and C). ROI colors on the surfaces are BrainSuite's own label colors, read from the `brainsuite_labeldescription.xml` that SVReg writes next to each run (identical in all arms, BrainSuiteAtlas1). Each subject has a **slice panel** (every pipeline stage), a **surface panel** (pial surface with fill, SVReg parcellation, thickness), and a **scatter** of ROI mean thickness, arm against arm.
 
 ### ARC `sub-M2208` (stroke)
 
