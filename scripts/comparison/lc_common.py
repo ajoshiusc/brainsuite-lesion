@@ -4,11 +4,11 @@ Layout of the work directory ($LESION_COMPARE_ROOT, see README.md):
   cases/<case>/T1.nii.gz, lesion.nii.gz   original (native) T1 and lesion mask on its grid
   out/<case>/A                            default BrainSuite on the native T1
   out/<case>/B/{inpaint,brainsuite,qc}    StrokeFill3D -> BrainSuite
-  out/<case>/C/{inpaint,brainsuite,qc}    NeuroLIT     -> BrainSuite
+  out/<case>/C/{inpaint,brainsuite,qc}    2.5D diffusion model -> BrainSuite
 
 Common space: every volume and surface is brought into the subject's NATIVE T1 space (arm A's grid).
   * arm A: already native.
-  * arm C: NeuroLIT keeps the input's scanner space (it only conforms the grid), so a world-space resample suffices.
+  * arm C: the diffusion model keeps the input's scanner space (it only conforms the grid), so a world-space resample suffices.
   * arm B: StrokeFill3D works in MNI space after an affine registration. Its saved `native_to_training.tfm`
     (and inverse `training_to_native.tfm`, ITK convention, LPS) maps B back to native.
 """
@@ -19,7 +19,7 @@ import numpy as np, nibabel as nib, SimpleITK as sitk
 
 ROOT = Path(os.environ.get("LESION_COMPARE_ROOT", "./lesion_compare")).resolve()
 ARMS = ("A", "B", "C")
-ARM_TITLE = {"A": "A: default (no inpainting)", "B": "B: StrokeFill3D → BrainSuite", "C": "C: NeuroLIT → BrainSuite"}
+ARM_TITLE = {"A": "A: default (no inpainting)", "B": "B: StrokeFill3D → BrainSuite", "C": "C: 2.5D diffusion → BrainSuite"}
 
 
 def cases() -> list[str]:

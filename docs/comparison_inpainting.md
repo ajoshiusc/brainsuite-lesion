@@ -10,14 +10,14 @@ We ran five held-out lesion scans (one per lesion cohort of StrokeFill3D's train
 |---|---|
 | **A** | the original T1, default pipeline, no inpainting |
 | **B** | the T1 after [StrokeFill3D](https://github.com/ajoshiusc/StrokeFill3D) inpainting (processed in MNI 1 mm space) |
-| **C** | the T1 after [NeuroLIT](https://github.com/Deep-MI/neurolit) inpainting (native scanner space, conformed to a 256³ grid) |
+| **C** | the T1 after inpainting with a 2.5D diffusion model (native scanner space, conformed to a 256³ grid) |
 
 All figures show the three arms **in the same space**, the subject's native T1 (see [Alignment](#alignment)), so the columns can be compared directly.
 
 What we saw (one subject per cohort, so treat these as observations, not statistics):
 
 1. **Completion.** Arm B completed on all 5 subjects. Arms A and C each completed on 4 of 5. On the ATLAS subject both produced an **empty BSE brain mask** (0 voxels; this scan is distributed pre-skull-stripped) and later crashed with a segmentation fault in `pialmesh`. Arm B's input went through StrokeFill3D's own skull-stripping and did not fail. An empty mask is the most likely cause of the crash, but we have not confirmed it by rerunning with a hand-made mask.
-2. **Brain extraction and cortex near the lesion.** Without inpainting, or with NeuroLIT, the skull-strip mask and cortex mask show holes, fragments or a leftover chunk next to the lesion in the EPIBIOS and EPISURG slices shown. With StrokeFill3D the brain mask is intact in the EPIBIOS slice.
+2. **Brain extraction and cortex near the lesion.** Without inpainting, or with the 2.5D diffusion model, the skull-strip mask and cortex mask show holes, fragments or a leftover chunk next to the lesion in the EPIBIOS and EPISURG slices shown. With StrokeFill3D the brain mask is intact in the EPIBIOS slice.
 3. **Surfaces.** Inpainting makes the pial surface cover the lesion region: for the EPISURG resection only 377 surface vertices fall in the lesion without inpainting, against 5,559 (B) and 5,247 (C) with it.
 4. **Thickness away from the fill.** The arms disagree by roughly 0.1–1.3 mm in ROI mean thickness **even in ROIs that are far from the fill**, and that disagreement is often as large as it is near the fill. So most of the thickness differences between arms are **not** a local fill effect. They are global (lesion-dependent tissue classification, resampling, space). Thickness differences between arms should not be read as "the fill changed the thickness".
 5. **Thickness inside the fill** is an estimate of normal tissue, not a measurement, in both B and C. The fraction of SVReg ROIs with more than 10 % of their voxels in the fill is in the table below.
@@ -42,7 +42,7 @@ ATLAS and BraTS scans are distributed skull-stripped, so they do not test skull-
 
 - **A:** `brainsuite_anatomical_pipeline.sh` (BrainSuite 23a) on the original T1.
 - **B:** `brainsuite-lesion` (this repo): `strokefill-inpaint` with default settings (lesion mask dilated by 2 voxels), then the same pipeline.
-- **C:** `lit-inpainting --dilate 2` (NeuroLIT source checkout at commit `9b625f7`, torch 2.6 with CUDA 12.4), then the same pipeline on the inpainted result, using the wrapper with `--skip-inpaint`.
+- **C:** the 2.5D diffusion model, with the lesion mask dilated by 2 voxels. It is implemented here by the [neuroLIT](https://github.com/Deep-MI/neurolit) package (`lit-inpainting --dilate 2`, source checkout at commit `9b625f7`, torch 2.6 with CUDA 12.4), then the same pipeline on the inpainted result, using the wrapper with `--skip-inpaint`.
 - B's thickness, labels and surfaces are computed by BrainSuite in MNI 1 mm space (the space StrokeFill3D outputs); A and C are computed in native space. For display and for sampling the fill mask, B is mapped back to native space (below).
 - ROI analyses sample each arm's own lesion or fill mask at each vertex. SVReg ROI identities are atlas-based, so the same ROI can be compared across arms.
 
@@ -50,7 +50,7 @@ ATLAS and BraTS scans are distributed skull-stripped, so they do not test skull-
 
 Every volume and surface is placed in the subject's **native T1 space**, using the same slices and the same camera for all arms:
 
-- **A** is native already. **C**: NeuroLIT conforms the grid but keeps scanner space, so it needs only a world-space resample. **B**: StrokeFill3D registers the scan to MNI with an affine (about 0.8× scale for ARC) and works there; B's volumes are resampled back with its saved `native_to_training.tfm`, and its surfaces are moved with `training_to_native.tfm`. So A↔C is a pure world-space match, and B is the exact inverse of StrokeFill3D's own normalization, followed by interpolation.
+- **A** is native already. **C**: the diffusion model conforms the grid but keeps scanner space, so it needs only a world-space resample. **B**: StrokeFill3D registers the scan to MNI with an affine (about 0.8× scale for ARC) and works there; B's volumes are resampled back with its saved `native_to_training.tfm`, and its surfaces are moved with `training_to_native.tfm`. So A↔C is a pure world-space match, and B is the exact inverse of StrokeFill3D's own normalization, followed by interpolation.
 - Slices are taken at the centroid of the **original** lesion for every arm (white outline = original lesion).
 - The surface panels use a single camera framing for all arms (shared bounding box, parallel projection).
 
@@ -103,7 +103,7 @@ A small lesion (1,508 voxels). In arms A and C, BSE returned an **empty brain ma
 ![BraTS aligned surfaces](images/comparison/aligned_surfaces_brats_BraTS-GLI-00043-000.png)
 ![BraTS ROI thickness](images/comparison/roiscatter_brats_BraTS-GLI-00043-000.png)
 
-Without inpainting the tumor is segmented as its own tissue pattern and the cortex mask wraps around it. StrokeFill3D replaces it with normal-looking tissue. NeuroLIT fills the region, but the fill stays darker and mottled in this slice and the cortex mask keeps a hole there. **B's thickness looks implausible here:** median 1.30 mm, and ROI means correlate weakly with A and C (r ≈ 0.1–0.2 away from the fill). Treat this subject's B thickness as unreliable until the cause is understood.
+Without inpainting the tumor is segmented as its own tissue pattern and the cortex mask wraps around it. StrokeFill3D replaces it with normal-looking tissue. The 2.5D diffusion model fills the region, but the fill stays darker and mottled in this slice and the cortex mask keeps a hole there. **B's thickness looks implausible here:** median 1.30 mm, and ROI means correlate weakly with A and C (r ≈ 0.1–0.2 away from the fill). Treat this subject's B thickness as unreliable until the cause is understood.
 
 ### EPIBIOS `3_17_0172` (traumatic brain injury)
 
@@ -156,7 +156,7 @@ Median cortical thickness over all vertices (mm):
 Number of SVReg ROIs with more than 10 % of their voxels in the fill, out of 170 (a volumetric QC written by `brainsuite-lesion`):
 
 <!-- BEGIN:overlap -->
-| Cohort | B: StrokeFill3D | C: NeuroLIT |
+| Cohort | B: StrokeFill3D | C: 2.5D diffusion |
 |---|---|---|
 | ARC | 6 / 170 | 10 / 170 |
 | ATLAS | 1 / 170 | – |
@@ -173,8 +173,8 @@ Per-ROI values are in [`comparison/data/`](comparison/data/).
 - **No ground truth.** There is no lesion-free scan of the same brain, so we cannot say which thickness is "right". The analysis can show where arms differ, not which one is accurate. The planned validation (intact scans with simulated lesions, thickness error against distance from the lesion) would answer that.
 - **Space and resolution are confounded with the method.** B is processed in MNI 1 mm space and only mapped back to native for display; A and C are processed natively. Part of the away-from-fill disagreement may come from resampling and preprocessing and not from the lesion. An intact-scan control run through all three routes would separate these.
 - **Qualitative views.** Slices and surfaces are matched across arms, but one slice through the lesion centroid is not the whole brain, and the lateral/medial camera angles on the surfaces were borrowed from another project and not validated for BrainSuite surfaces.
-- **Defaults only.** No tuning of BrainSuite, SVReg, StrokeFill3D (beyond defaults) or NeuroLIT (dilation 2).
-- **A wrapper bug was found and fixed while running this.** `brainsuite-lesion`'s ROI-overlap QC required identical affines and failed for NeuroLIT output, which is LIA against BrainSuite's RAS labels. It now resamples the mask onto the label grid; the fix has a unit test.
+- **Defaults only.** No tuning of BrainSuite, SVReg, StrokeFill3D (beyond defaults) or the 2.5D diffusion model (dilation 2).
+- **A wrapper bug was found and fixed while running this.** `brainsuite-lesion`'s ROI-overlap QC required identical affines and failed for the 2.5D diffusion model's output, which is LIA against BrainSuite's RAS labels. It now resamples the mask onto the label grid; the fix has a unit test.
 - **Possible data-access limits.** The figures show images derived from public research cohorts. Check each source's terms before publishing images.
 
 ## Reproducing

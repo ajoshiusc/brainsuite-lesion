@@ -31,7 +31,7 @@ def median_table(S):
 
 
 def overlap_table(S):
-    rows = ["| Cohort | B: StrokeFill3D | C: NeuroLIT |", "|---|---|---|"]
+    rows = ["| Cohort | B: StrokeFill3D | C: 2.5D diffusion |", "|---|---|---|"]
     for c, n in NAMES.items():
         o = S[c]["fill_overlap_gt10pct"]; g = lambda v: "–" if v is None else f"{v[0]} / {v[1]}"
         rows.append(f"| {n} | {g(o['B'])} | {g(o['C'])} |")
