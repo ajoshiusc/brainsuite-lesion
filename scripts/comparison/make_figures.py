@@ -16,7 +16,7 @@ from nibabel.processing import resample_from_to
 from vtk.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 import lc_common as L
 
-STAGES = [("input image\n(+ lesion outline)", "input"), ("surfaces on\nnative T1", "cut"), ("skull-strip\nmask", "mask"),
+STAGES = [("input image\n(+ lesion outline)", "input"), ("surfaces on\narm's input T1", "cut"), ("skull-strip\nmask (on input)", "mask"),
           ("tissue classes\n(PVC)", "pvc"), ("cortex mask", "cortex"), ("SVReg labels", "svreg")]
 
 
@@ -96,8 +96,8 @@ def figure_slices(c, out, qc):
                 if d is None or (key in ("mask", "pvc", "cortex", "svreg") and d[key] is None) or (key == "cut" and a not in surf):
                     ax.text(.5, .5, "not available\n(pipeline failed)" if d is None or key == "cut" else "not available", ha="center", va="center", fontsize=8, transform=ax.transAxes); continue
                 idx = ctr[ax_i]
-                bg = d["input"] if key == "input" else T1
-                ax.imshow(slice2d(bg, plane, idx), cmap="gray", origin="lower", vmin=0, vmax=vmax if key != "input" else np.percentile(bg[bg > 0], 99.5))
+                bg = d["input"]                      # each arm is shown on its own input (inpainted for B and C)
+                ax.imshow(slice2d(bg, plane, idx), cmap="gray", origin="lower", vmin=0, vmax=np.percentile(bg[bg > 0], 99.5))
                 if key == "input":
                     f = slice2d(d["fill"].astype(float), plane, idx)
                     ax.imshow(np.ma.masked_where(f == 0, f), cmap="autumn", alpha=.35, origin="lower", vmin=0, vmax=1)
@@ -111,7 +111,7 @@ def figure_slices(c, out, qc):
                     ax.imshow(sl, origin="lower")
                 lesion_outline(ax, slice2d(les.astype(float), plane, idx))
                 ax.set_xlim(lo[h0], hi[h0]); ax.set_ylim(lo[h1], hi[h1]); ax.set_aspect("equal")
-    fig.suptitle(f"{c}: all arms in the subject's native T1 space; slices through the original lesion centroid "
+    fig.suptitle(f"{c}: all arms on the native T1 grid, each shown on its own input image (inpainted for B, C); slices through the original lesion centroid "
                  f"(white outline = original lesion; surfaces: red pial, blue inner)", fontsize=10)
     fig.tight_layout(rect=(0, 0, 1, .97)); fig.savefig(out / f"aligned_slices_{c}.png", dpi=62); plt.close(fig)
     # ---- alignment QC numbers
